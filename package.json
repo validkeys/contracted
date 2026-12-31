@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "types-check": "tsc --project tsconfig.types-test.json --declaration --emitDeclarationOnly",
     "test": "vitest",
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
