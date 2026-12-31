@@ -36,3 +36,4 @@ coverage/
 .parcel-cache/
 .next/
 out/
+.tmp-docs/
