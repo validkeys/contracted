@@ -111,7 +111,7 @@ type ExtractEntryErrors<E> =
  * // Result: { userRepo: ..., logger: ..., idGenerator: ... }
  * ```
  */
-export type MergeDependencies<T extends Record<string, ServiceEntry>> =
+export type MergeDependencies<T extends Record<string, any>> =
   UnionToIntersection<ExtractEntryDependencies<T[keyof T]>>;
 
 /**
@@ -129,7 +129,7 @@ export type MergeDependencies<T extends Record<string, ServiceEntry>> =
  * // UserAlreadyExistsError | UserNotFoundError | ValidationError
  * ```
  */
-export type MergeErrors<T extends Record<string, ServiceEntry>> = 
+export type MergeErrors<T extends Record<string, any>> = 
   ErrorUnion<ExtractEntryErrors<T[keyof T]>>;
 
 // ============================================================================
@@ -183,7 +183,7 @@ type NamespaceSimpleShape<NS extends Record<string, AnyImplementedContract>> = {
  * 
  * @template T - Record of service entries (implemented contracts or namespaces)
  */
-export type ServiceWithContracts<T extends Record<string, ServiceEntry>> = {
+export type ServiceWithContracts<T extends Record<string, any>> = {
   [K in keyof T]: T[K] extends Namespace<infer NS>
     ? NamespaceServiceShape<NS & Record<string, AnyImplementedContract>>
     : T[K] extends AnyImplementedContract
@@ -202,7 +202,7 @@ export type ServiceWithContracts<T extends Record<string, ServiceEntry>> = {
  * 
  * @template T - Record of service entries (implemented contracts or namespaces)
  */
-export type CurriedService<T extends Record<string, ServiceEntry>> = {
+export type CurriedService<T extends Record<string, any>> = {
   [K in keyof T]: T[K] extends Namespace<infer NS>
     ? NamespaceSimpleShape<NS & Record<string, AnyImplementedContract>>
     : T[K] extends AnyImplementedContract
@@ -400,7 +400,7 @@ export function serviceFromSimple<
  * // { userRepo: UserRepository, emailService: EmailService }
  * ```
  */
-export type ServiceDependencies<T extends Record<string, ServiceEntry>> = MergeDependencies<T>;
+export type ServiceDependencies<T extends Record<string, any>> = MergeDependencies<T>;
 
 /**
  * Helper type to extract all possible error types from a service.
@@ -413,4 +413,4 @@ export type ServiceDependencies<T extends Record<string, ServiceEntry>> = MergeD
  * // UserAlreadyExistsError | UserNotFoundError | ValidationError
  * ```
  */
-export type ServiceErrors<T extends Record<string, ServiceEntry>> = MergeErrors<T>;
+export type ServiceErrors<T extends Record<string, any>> = MergeErrors<T>;
