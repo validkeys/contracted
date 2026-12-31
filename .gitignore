@@ -37,4 +37,3 @@ coverage/
 .next/
 out/
 .tmp-docs/
-dist-types-test/
