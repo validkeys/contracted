@@ -36,3 +36,5 @@ coverage/
 .parcel-cache/
 .next/
 out/
+.tmp-docs/
+dist-types-test/

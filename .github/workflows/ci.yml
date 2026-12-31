@@ -30,5 +30,8 @@ jobs:
       - name: Type check / build
         run: pnpm build
 
+      - name: Declaration emit regression test
+        run: pnpm types-check
+
       - name: Run tests
         run: pnpm test:run src/core/
