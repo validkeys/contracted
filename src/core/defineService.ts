@@ -1,6 +1,6 @@
 import { Contract, ImplementedContract } from './defineContract';
 import { ValidationError } from './errors';
-import { ServiceWithContracts, MergeDependencies, MergeErrors, ServiceEntry } from './serviceFrom';
+import { ServiceWithContracts, MergeDependencies, MergeErrors } from './serviceFrom';
 import { Namespace, NAMESPACE_TAG } from './defineNamespace';
 
 // ============================================================================
@@ -79,30 +79,35 @@ export type ImplementedContractsFrom<T extends Record<string, ServiceDefinitionE
 // CONCRETE TYPES FOR SERVICE CONTRACT
 // ============================================================================
 
+// ============================================================================
+// EXPORTED TYPE ALIASES (cap declaration size — emitter writes short names)
+// ============================================================================
+
 /**
- * Widens `ImplementedContractsFrom<T>` to `Record<string, ServiceEntry>` so it
- * can be passed to `MergeDependencies`, `MergeErrors`, and `ServiceWithContracts`.
+ * Maps a service definition record to its implemented contract entries.
  *
- * ### Why this exists
- * TypeScript cannot statically prove that the mapped conditional type
- * `ImplementedContractsFrom<T>` satisfies `Record<string, ServiceEntry>` because
- * it involves a two-level conditional (Namespace branch + flat branch) whose
- * combined result is too complex for the type checker to verify structurally.
+ * This is a stable exported alias for `ImplementedContractsFrom<T>`. Exporting
+ * it as a named alias keeps the `.d.ts` output short: the declaration emitter
+ * writes `ServiceEntriesOf<T>` (16 chars) instead of re-expanding the full
+ * two-level conditional mapped type inline.
  *
- * ### Fallback behaviour
- * The `extends` check here **always passes** for well-formed `T` (i.e. any `T`
- * that only contains `Contract` or `Namespace<Record<string, Contract>>` values).
- * The `Record<string, ServiceEntry>` fallback branch is a safety net for inputs
- * that TypeScript considers degenerate (e.g. `T = Record<string, never>`).
- * When the fallback fires, `ServiceContract.types.Service`, `.Dependencies`, and
- * `.Errors` lose their precise types and become wide. This is acceptable because:
- * 1. The runtime behaviour is unaffected.
- * 2. It only occurs for inputs that cannot produce a meaningful service anyway.
+ * @template T - Record of service definition entries (Contracts or Namespaces of Contracts)
  */
-type ToServiceEntries<T extends Record<string, ServiceDefinitionEntry>> =
-  ImplementedContractsFrom<T> extends Record<string, ServiceEntry>
-    ? ImplementedContractsFrom<T>
-    : Record<string, ServiceEntry>;
+export type ServiceEntriesOf<T extends Record<string, ServiceDefinitionEntry>> =
+  ImplementedContractsFrom<T>;
+
+/**
+ * Produces the runtime service shape for a service definition record.
+ *
+ * This is a stable exported alias for `ServiceWithContracts<ImplementedContractsFrom<T>>`.
+ * Exporting it as a named alias prevents the full mapped type
+ * from being serialized twice inline in `ServiceContract<T>`, which is the
+ * primary trigger for TS7056 on large aggregate services (19+ namespaces).
+ *
+ * @template T - Record of service definition entries (Contracts or Namespaces of Contracts)
+ */
+export type ServiceShapeOf<T extends Record<string, ServiceDefinitionEntry>> =
+  ServiceWithContracts<ServiceEntriesOf<T>>;
 
 // ============================================================================
 // SERVICE CONTRACT INTERFACE
@@ -133,23 +138,23 @@ export interface ServiceContract<
 > {
   /** The individual contracts that make up this service */
   contracts: T;
-  
+
   /** Type information available at compile time */
   types: {
     /** The type of the runtime service instance */
-    Service: ServiceWithContracts<ToServiceEntries<T>>;
+    Service: ServiceShapeOf<T>;
     /** The merged dependencies required by all commands (including those in namespaces) */
-    Dependencies: MergeDependencies<ToServiceEntries<T>>;
+    Dependencies: MergeDependencies<ServiceEntriesOf<T>>;
     /** Union of all possible errors from all commands (including those in namespaces) */
-    Errors: MergeErrors<ToServiceEntries<T>>;
+    Errors: MergeErrors<ServiceEntriesOf<T>>;
     /** The original contracts for reference */
     Contracts: T;
   };
-  
+
   /** Method to create a service factory from implementations */
   implementation: (
     implementations: ImplementedContractsFrom<T>
-  ) => (deps: MergeDependencies<ToServiceEntries<T>>) => ServiceWithContracts<ToServiceEntries<T>>;
+  ) => (deps: MergeDependencies<ServiceEntriesOf<T>>) => ServiceShapeOf<T>;
 }
 
 // ============================================================================
@@ -212,9 +217,9 @@ export function defineService<
   const serviceContract: ServiceContract<T> = {
     contracts,
     types: {
-      Service: {} as ServiceWithContracts<ToServiceEntries<T>>,
-      Dependencies: {} as MergeDependencies<ToServiceEntries<T>>,
-      Errors: {} as MergeErrors<ToServiceEntries<T>>,
+      Service: {} as ServiceShapeOf<T>,
+      Dependencies: {} as MergeDependencies<ServiceEntriesOf<T>>,
+      Errors: {} as MergeErrors<ServiceEntriesOf<T>>,
       Contracts: {} as T,
     },
     implementation: (implementations: ImplementedContractsFrom<T>) => {
@@ -253,8 +258,8 @@ export function defineService<
       // ────────────────────────────────────────────────────────────────────────
       // FACTORY: return a function that accepts deps and builds the service
       // ────────────────────────────────────────────────────────────────────────
-      return (deps: MergeDependencies<ToServiceEntries<T>>) => {
-        const service = {} as ServiceWithContracts<ToServiceEntries<T>>;
+      return (deps: MergeDependencies<ServiceEntriesOf<T>>) => {
+        const service = {} as ServiceShapeOf<T>;
         
         for (const [commandName, implEntry] of Object.entries(implementations)) {
           if (implEntry && typeof implEntry === 'object' && NAMESPACE_TAG in implEntry) {
@@ -275,13 +280,13 @@ export function defineService<
               };
             }
 
-            service[commandName as keyof ServiceWithContracts<ToServiceEntries<T>>] = nestedService as any;
+            service[commandName as keyof ServiceShapeOf<T>] = nestedService as any;
           } else {
             // ── Flat contract branch (unchanged from before) ─────────────────
             const implementation = implEntry as AnyImplementedContract;
             const curriedCommand = implementation.withDependencies(deps as any);
 
-            service[commandName as keyof ServiceWithContracts<ToServiceEntries<T>>] = {
+            service[commandName as keyof ServiceShapeOf<T>] = {
               schemas: implementation.schemas,
               types: implementation.types,
               errors: implementation.errors,
